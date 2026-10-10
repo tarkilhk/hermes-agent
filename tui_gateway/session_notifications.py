@@ -850,7 +850,11 @@ def _notif_dispatch_event(sid: str, session: dict, evt: dict, text: str) -> None
         kwargs = {"display_kind": HEARTBEAT_DISPLAY_KIND, "display_metadata": notice_presentation()}
     elif (kind := WAKE_NOTICE_KINDS.get(evt_type)) is not None:  # the card the gateway gives a local session
         kwargs = {"display_kind": kind.display_kind, "display_metadata": {"display_text": kind.title(evt)}}
-    else:  # a single watch match, watch notice or completion: a producer's result, never the user's words
+    elif evt_type == "completion":
+        from agent.completion_notices.rendering import PROCESS_COMPLETE_DISPLAY_KIND, process_completion_display_text
+        kwargs = {"display_kind": PROCESS_COMPLETE_DISPLAY_KIND,
+                  "display_metadata": {"display_text": process_completion_display_text([evt])}}
+    else:  # a single watch match, or watch notice: a producer's result, never the user's words
         kwargs = {"display_kind": INTERNAL_NOTIFICATION_DISPLAY_KIND}
     if kwargs["display_kind"] == INTERNAL_NOTIFICATION_DISPLAY_KIND:
         kwargs["display_metadata"] = notice_presentation(kwargs.get("display_metadata"))

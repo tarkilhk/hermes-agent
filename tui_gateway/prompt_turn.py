@@ -434,7 +434,7 @@ def _goal_followup_after_turn(
                 parts = [text for stamp, text in user_message
                          if not goal_mgr.awaiting_user() or goal_mgr.state.accepts_reply_at(stamp)]
                 user_message = _ac_batch_text(parts)  # ty: ignore[unresolved-reference]  # server globals
-            user_message = _coerce_message_text(user_message, image_urls=False)  # ty: ignore[unresolved-reference]
+            user_message = render_message_content(user_message, image_urls=False)  # ty: ignore[unresolved-reference]
             # Live subagents hold the goal; background processes are never a goal input (CLI/gateway rule).
             with judge_on_agent_route(session.get("agent")), goal_mgr.unless_replaced():
                 decision = goal_mgr.evaluate_after_turn(
