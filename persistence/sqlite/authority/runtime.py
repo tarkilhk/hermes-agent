@@ -82,12 +82,12 @@ class SQLiteSessionRuntimeRepository:
     # Writes
 
     def append_external_messages(self, *, epoch: int, session_id: str,
-                                 messages: Sequence[ExternalMessage]) -> ExternalAppendOutcome:
+                                 messages: Sequence[ExternalMessage], memory_interval: int = 0) -> ExternalAppendOutcome:
         from ._external_messages import append_external_messages
         holder = self._store.holder()
         with refused(holder, session_id):
             return append_external_messages(holder, epoch=epoch, session_id=session_id,
-                                            messages=messages)
+                                            messages=messages, memory_interval=memory_interval)
 
 
     def begin_epoch(self, *, instance_id: str) -> int:

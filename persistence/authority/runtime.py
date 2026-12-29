@@ -614,12 +614,13 @@ class SessionRuntimeRepository(Protocol):
     # Writes
 
     def append_external_messages(self, *, epoch: int, session_id: str,
-                                 messages: Sequence[ExternalMessage]) -> ExternalAppendOutcome:
+                                 messages: Sequence[ExternalMessage], memory_interval: int = 0) -> ExternalAppendOutcome:
         """Atomically record speech and exact-retry receipts without a foreground admission.
 
         Fence the owner epoch, resolve the physical compression target inside the transaction, and keep
         the active worker's lease. Reusing a client id with different content refuses the whole batch.
-        Receipts retain their original row id and logical message uid across compaction.
+        Receipts retain their original row id and logical message uid across compaction; newly inserted
+        user rows crossing the memory interval request a background review. Retries never count again.
         """
         ...
 

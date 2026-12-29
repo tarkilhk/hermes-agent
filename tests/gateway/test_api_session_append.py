@@ -8,7 +8,8 @@ from aiohttp.test_utils import TestClient, TestServer
 
 
 @pytest.mark.asyncio
-async def test_batch_append_replay_validation_and_readback(api, owner):
+async def test_batch_append_replay_validation_and_readback(api, owner, monkeypatch):
+    monkeypatch.setattr('gateway.run._load_gateway_config', lambda: {'memory': {'nudge_interval': 0}})
     seed_session(owner.persistence, 'speech', source='api_server')
     app = web.Application()
     app.router.add_post('/api/sessions/{session_id}/messages', api._handle_append_session_messages)
@@ -74,3 +75,17 @@ async def test_discovery_omits_append_without_routed_authority(api, monkeypatch)
             'messages': [{'role': 'user', 'content': 'Speech'}]})
         assert response.status == 503
         assert (await response.json())['error']['code'] == 'runtime_unavailable'
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('interval', [None, 'invalid'])
+async def test_invalid_review_interval_does_not_block_recording(api, owner, monkeypatch, interval):
+    monkeypatch.setattr('gateway.run._load_gateway_config', lambda: {'memory': {'nudge_interval': interval}})
+    seed_session(owner.persistence, 'speech', source='api_server')
+    app = web.Application()
+    app.router.add_post('/api/sessions/{session_id}/messages', api._handle_append_session_messages)
+    async with TestClient(TestServer(app)) as client:
+        response = await client.post('/api/sessions/speech/messages', json={
+            'messages': [{'role': 'user', 'content': 'Keep this'}]})
+        assert response.status == 200
+    assert [m.content for m in owner.persistence.messages.read_transcript('speech', TranscriptRead())] == ['Keep this']

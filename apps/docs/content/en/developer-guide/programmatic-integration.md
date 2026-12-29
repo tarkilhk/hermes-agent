@@ -140,6 +140,14 @@ rules; they do not take over the active worker's turn lease or modify its curren
 Recorded speech enters the next turn's context. New rows publish `session.messages.appended`
 with `message_ids`; clients can refresh the transcript without treating this as task completion.
 
+Recorded user rows count toward the profile's `memory.nudge_interval`. Crossing that cadence
+schedules Hermes's normal background memory review after active work settles, honoring its
+enabled setting, tool policy, auxiliary model routing and idle deferral. Review is best-effort,
+as for generated turns, and may make a separate model call. It does not generate an assistant
+reply in the conversation. Deferred review is dropped if its session or profile owner retires
+before dispatch; the recorded transcript remains durable. API reviews retain the saved API
+model route and confirmed runtime lock.
+
 Desktop plugins use `host.appendMessage({ sessionId, role, text, clientId })`. Its boolean
 reports dispatch acceptance; painting follows a successful persistence acknowledgement and
 affects only the target session. Repeated receipts are deduplicated by durable identity.

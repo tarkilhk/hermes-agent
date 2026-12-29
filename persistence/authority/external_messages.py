@@ -27,6 +27,7 @@ class ExternalAppendOutcome:
     session_id: str
     messages: tuple[ExternalMessageReceipt, ...]
     inserted_ids: tuple[int, ...]
+    review_due: bool
 
 
 def validate_messages(messages):

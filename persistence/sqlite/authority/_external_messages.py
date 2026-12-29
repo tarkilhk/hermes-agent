@@ -17,7 +17,7 @@ def transcript_target(db, conn, session_id):
     return _compression_tip_on(db, conn, target)
 
 
-def append_external_messages(db, *, epoch, session_id, messages):
+def append_external_messages(db, *, epoch, session_id, messages, memory_interval=0):
     """Commit the batch and its identities together. The authority owns writer admission.
 
     A live worker keeps its current prompt snapshot; these rows enter the next turn's
@@ -30,7 +30,9 @@ def append_external_messages(db, *, epoch, session_id, messages):
         _session(conn, session_id)
         target = transcript_target(db, conn, session_id)
         _check_transcript_write_guards(db, conn, target, None)
-        results, inserted = [], []
+        before = conn.execute("SELECT COUNT(*) FROM messages WHERE session_id=? AND role='user' AND active=1",
+                              (target,)).fetchone()[0]
+        results, inserted, users = [], [], 0
         for item in messages:
             message = asdict(item)
             digest = admission_fingerprint(canonical_target=session_id, payload=message)
@@ -52,9 +54,11 @@ def append_external_messages(db, *, epoch, session_id, messages):
                              (session_id, client_id, digest, json.dumps(receipt)))
             results.append(receipt)
             inserted.append(row)
+            users += row['role'] == 'user'
         if inserted:
             _bump_session_counters(conn, target, len(inserted), 0, unit=False)
+        review = bool(memory_interval > 0 and users and before // memory_interval < (before + users) // memory_interval)
         return ExternalAppendOutcome(session_id, tuple(ExternalMessageReceipt(**receipt) for receipt in results),
-                                     tuple(row['_row_id'] for row in inserted))
+                                     tuple(row['_row_id'] for row in inserted), review)
 
     return db._execute_write(write, patience_s=db._TRANSCRIPT_WRITE_PATIENCE_S)

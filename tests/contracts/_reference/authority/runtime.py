@@ -40,7 +40,7 @@ class InMemorySessionRuntimeRepository(MutationMixin, RuntimeMetaMixin):
         return self._backend.scope_store(self._backend.scope)
 
     def append_external_messages(self, *, epoch: int, session_id: str,
-                                 messages: Sequence[ExternalMessage]) -> ExternalAppendOutcome:
+                                 messages: Sequence[ExternalMessage], memory_interval: int = 0) -> ExternalAppendOutcome:
         state, store = self._state(), self._backend
         with state.guarded():
             state.require_epoch(state.snapshot, epoch)
@@ -51,6 +51,7 @@ class InMemorySessionRuntimeRepository(MutationMixin, RuntimeMetaMixin):
             target = compression_tip(store, store.scope, physical)
             store.messages._write_guards(store.scope, target)
             transcript = store.messages._created(store.scope, target)
+            before = sum(row.message.role == "user" for row in transcript.active())
             receipts = state.snapshot.setdefault("external_messages", {})
             results, inserted = [], []
             for item in messages:
@@ -68,7 +69,9 @@ class InMemorySessionRuntimeRepository(MutationMixin, RuntimeMetaMixin):
                     if item.client_id is not None:
                         receipts[key] = (item, receipt)
                 results.append(receipt)
-            return ExternalAppendOutcome(session_id, tuple(results), tuple(inserted))
+            after = sum(row.message.role == "user" for row in transcript.active())
+            review = memory_interval > 0 and after // memory_interval > before // memory_interval
+            return ExternalAppendOutcome(session_id, tuple(results), tuple(inserted), review)
 
     # ── fixture seeding seams ─────────────────────────────────────────────────
 

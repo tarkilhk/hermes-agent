@@ -27,15 +27,19 @@ async def append_messages(authority, actor, ref, messages):
 
 
 async def _append(authority, actor, ref, messages):
+    from gateway.session_external_review import memory_interval, schedule_review
     live = authority.sessions[ref.session_id]
     async with live.mutation_lock:
         authority.authorize(actor, ref, 'session:submit')
+        interval = await asyncio.to_thread(memory_interval, authority, live)
         result = await asyncio.to_thread(
             authority_persistence(authority).runtime.append_external_messages, epoch=authority.epoch,
-            session_id=ref.session_id, messages=messages)
+            session_id=ref.session_id, messages=messages, memory_interval=interval)
         if result.inserted_ids:
             # Replay/resume and other viewers learn that the transcript changed; never
             # publish message.complete, which would pretend the active task finished.
             live.event_stream.publish(ref.session_id, {'session_id': result.session_id,
                 'message_ids': list(result.inserted_ids)}, event_type='session.messages.appended')
+        if result.review_due:
+            schedule_review(authority, ref, live)
         return {'session_id': result.session_id, 'messages': [asdict(receipt) for receipt in result.messages]}
