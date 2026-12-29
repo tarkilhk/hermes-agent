@@ -144,6 +144,22 @@ Desktop plugins use `host.appendMessage({ sessionId, role, text, clientId })`. I
 reports dispatch acceptance; painting follows a successful persistence acknowledgement and
 affects only the target session. Repeated receipts are deduplicated by durable identity.
 
+API-owned sessions expose the same operation in batches through authenticated
+`POST /api/sessions/{session_id}/messages`:
+
+```json
+{"messages":[{"role":"user","content":"What I said","client_id":"one"},{"role":"assistant","content":"What the user heard","client_id":"two"}]}
+```
+
+The batch commits in order, all or nothing, and returns
+`{ "object": "hermes.session.messages", "session_id": "…", "messages": [<receipts>] }`.
+The request allows 1–100 messages, each with nonblank content of at most 1,000,000 characters
+and an optional nonblank client ID of at most 1,024 characters. HTTP validation errors are 400,
+ID conflicts are 409, and an absent session is 404. Compression continuations are resolved
+inside the write transaction. The API route cannot adopt a local session; use the canonical
+WebSocket for CLI, TUI and desktop sessions. `/v1/capabilities` advertises
+`session_append_messages` when a session authority is available.
+
 ### Model overrides on `session.create`
 
 `session.create` accepts per-session `model` / `provider` overrides. A pair the provider cannot serve (`model: gpt-5.5` with `provider: anthropic`, or with no `provider` when the agent's configured provider is Anthropic) is refused up front with JSON-RPC code `-32602` instead of minting a session whose first turn fails at the provider; `error.data` carries `model`, `provider` and up to five `suggestions` from that provider's catalog, and `error.message` repeats them. The check is offline and only refuses names Hermes knows belong elsewhere: custom endpoints (`custom`, `custom:<name>`), aggregators (OpenRouter, Nous, …), models in the provider's own family that the curated list has not caught up with, and names no catalog lists are all accepted as before.
